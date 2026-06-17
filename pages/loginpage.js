@@ -7,7 +7,7 @@ class LoginPage {
         this.usernameInput = page.getByPlaceholder('Username');
         this.passwordInput = page.getByPlaceholder('Password');
         this.loginButton = page.getByRole('button', { name: 'Login' });
-        this.errorAlert = page.getByText('Invalid credentials');
+        this.errorAlert =page.locator('.oxd-alert-content-text');
         this.requiredMessages = page.locator('.oxd-input-group__message');
 
         //testcase.2
@@ -30,7 +30,7 @@ class LoginPage {
             'https://opensource-demo.orangehrmlive.com/web/index.php/auth/login'
         );
         // Already logged in via cookies
-        if (this.page.url().includes('/dashboard')) {
+        if (this.page.url().includes('/dashboard/\index/')) {
             return;
         }
         await expect(this.usernameInput).toBeVisible();
@@ -53,7 +53,7 @@ class LoginPage {
 
     async verifyInvalidCredentials() {
         await expect(this.errorAlert).toBeVisible();
-        await expect(this.errorAlert).toContainText('Invalid credentials');
+        await expect(this.errorAlert).toHaveText('Invalid credentials');
     }
 
     async verifyRequiredFieldErrors() {
@@ -62,7 +62,7 @@ class LoginPage {
         await expect(this.requiredMessages.last()).toHaveText('Required');
     }
 
-    async buypasesLogin() {
+    async dashboard() {
         await this.page.goto('https://opensource-demo.orangehrmlive.com/web/index.php/dashboard/index');
     }
 
