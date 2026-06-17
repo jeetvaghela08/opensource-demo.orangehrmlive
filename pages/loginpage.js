@@ -62,7 +62,7 @@ class LoginPage {
         await expect(this.requiredMessages.last()).toHaveText('Required');
     }
 
-    async dashboard() {
+    async DASHBOARD_URL() {
         await this.page.goto('https://opensource-demo.orangehrmlive.com/web/index.php/dashboard/index');
     }
 

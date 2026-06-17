@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { LoginPage, } = require('../pages/LoginPage');
+const { LoginPage } = require('../pages/LoginPage');
 const { DashboardPage } = require('../pages/DashboardPage');
 const { AdminPage } = require('../pages/adminpage.js');
 // -------------------------------------------------------------------------------------------------------------------------------------------------//
@@ -22,7 +22,7 @@ test('Verify Default Employee Roles are Available', async ({ page }) => {
     const adminPage = new AdminPage(page);
 
   // Navigate to user creation flow
-    await loginPage.buypasesLogin();
+    await loginPage.DASHBOARD_URL();
     await dashboardPage.navigateToAdmin();
     await adminPage.clickAddUser();
     
@@ -42,7 +42,7 @@ test('Verify Default Employee Roles are Available', async ({ page }) => {
     const dashboardPage = new DashboardPage(page);
     const adminPage = new AdminPage(page);
 
-    await loginPage.buypasesLogin();
+    await loginPage.DASHBOARD_URL();
     await dashboardPage.navigateToAdmin();
     await adminPage.clickAddUser();
 
@@ -55,12 +55,10 @@ test('Verify Default Employee Roles are Available', async ({ page }) => {
 //-----------------------------------------------------------------------------------------------------------------------------------------//
   test('Verify Username Auto Display Functionality', async ({ page }) => {
     const loginPage = new LoginPage(page);
-    const adminPage = new AdminPage(page);
-    const dashboardPage = new DashboardPage(page);
-await loginPage.navigateToLoginPage();
-   await loginPage.login(VALID_USERNAME, VALID_PASSWORD);
+  
+    await loginPage.DASHBOARD_URL();
     // If testing the "New version" with login page selector:
-    const isNewUiVersion = await loginPage.roleSelectorDropdown.isVisible().catch(() => false);
+    const isNewUiVersion = await detectNewLoginUI(loginPage);
 
     if (isNewUiVersion) {
       await loginPage.selectRoleOnLogin('Admin');
@@ -75,16 +73,12 @@ await loginPage.navigateToLoginPage();
     }
   });
 //-----------------------------------------------------------------------------------------------------------------------------------------//
-   test('Verify Password Auto Display Functionality', async ({ page }) => {
+  test('Verify Password Auto Display Functionality', async ({ page }) => {
     const loginPage = new LoginPage(page);
-    const adminPage = new AdminPage(page);
-    const dashboardPage = new DashboardPage(page);
-await loginPage.navigateToLoginPage();
-await loginPage.login(VALID_USERNAME, VALID_PASSWORD);
+    await loginPage.DASHBOARD_URL();
+    await loginPage.navigateToLoginPage();
 
-;
-   
-    const isNewUiVersion = await loginPage.roleSelectorDropdown.isVisible().catch(() => false);
+    const isNewUiVersion = await detectNewLoginUI(loginPage);
 
     if (isNewUiVersion) {
       await loginPage.selectRoleOnLogin('Admin');
@@ -102,11 +96,8 @@ await loginPage.login(VALID_USERNAME, VALID_PASSWORD);
     const loginPage = new LoginPage(page);
     const dashboardPage = new DashboardPage(page);
     const adminPage = new AdminPage(page);
-    await loginPage.navigateToLoginPage();
-   
--
--
-     await loginPage.buypasesLogin();
+    
+    await loginPage.DASHBOARD_URL();
     await dashboardPage.navigateToAdmin();
     await adminPage.clickAddUser();
 
@@ -126,7 +117,7 @@ await loginPage.login(VALID_USERNAME, VALID_PASSWORD);
     const dashboardPage = new DashboardPage(page);
     const adminPage = new AdminPage(page);
 
-    await loginPage.buypasesLogin();
+    await loginPage.DASHBOARD_URL();
     await dashboardPage.navigateToAdmin();
     await adminPage.clickAddUser();
 
@@ -144,3 +135,4 @@ await loginPage.login(VALID_USERNAME, VALID_PASSWORD);
     expect(matchedRole?.trim()).toBe(assignedRole);
   });
 // -----------------------------------------------------------------------------------------------------------------------------------------//
+

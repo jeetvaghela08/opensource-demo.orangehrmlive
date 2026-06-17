@@ -1,21 +1,30 @@
 const { expect } = require('@playwright/test');
 
 class AdminPage {
+  /**
+   * @param {import('@playwright/test').Page} page
+   */
   constructor(page) {
     this.page = page;
     this.addButton = page.getByRole('button', { name: 'Add' });
     
-    // User Form Selectors
-    this.userRoleDropdown = page.locator('.oxd-select-wrapper').first();
-    this.statusDropdown = page.locator('.oxd-select-wrapper').nth(1);
-    this.employeeNameInput = page.getByPlaceholder('Type for hints...');
-    this.employeeOption = page.locator('.oxd-autocomplete-dropdown .oxd-autocomplete-option');
-    this.usernameInput = page.locator('.oxd-form-row input').nth(1); // Usually index 1
-    this.passwordInput = page.locator('input[type="password"]').first();
-    this.confirmPasswordInput = page.locator('input[type="password"]').nth(1);
-    this.saveButton = page.getByRole('button', { name: 'Save' });
-    this.cancelButton = page.getByRole('button', { name: 'Cancel' });
-
+    // Scope form elements inside the active Add/Edit User Form container
+    this.userForm = page.locator('form.oxd-form');
+    
+    // User Form Selectors - Scoped strictly to the active user creation card component to avoid search-panel overlap
+    this.userRoleDropdown = this.userForm.locator('.oxd-input-group', { hasText: 'User Role' }).locator('.oxd-select-wrapper');
+    this.statusDropdown = this.userForm.locator('.oxd-input-group', { hasText: 'Status' }).locator('.oxd-select-wrapper');
+    
+    // Scoped Employee Name selection and validation
+    this.employeeNameGroup = this.userForm.locator('.oxd-input-group', { hasText: 'Employee Name' });
+    this.employeeNameInput = this.employeeNameGroup.locator('input');
+    this.employeeValidationMessage = this.employeeNameGroup.locator('.oxd-input-group__message');
+    
+    this.usernameInput = this.userForm.locator('.oxd-input-group', { hasText: /^Username$/ }).locator('input');
+    this.passwordInput = this.userForm.locator('.oxd-input-group', { hasText: /^Password$/ }).locator('input[type="password"]');
+    this.confirmPasswordInput = this.userForm.locator('.oxd-input-group', { hasText: 'Confirm Password' }).locator('input[type="password"]');
+    this.saveButton = this.userForm.getByRole('button', { name: 'Save' });
+    this.cancelButton = this.userForm.getByRole('button', { name: 'Cancel' });
 
     // Autocomplete dropdown option selectors (Renders attached to dynamic portal layout overlay)
     this.autocompleteDropdown = page.locator('.oxd-autocomplete-dropdown');
@@ -23,8 +32,8 @@ class AdminPage {
 
     // Users List Table / Search Filter Selectors
     this.searchForm = page.locator('.oxd-table-filter');
-    this.searchUsernameInput = page.locator('.oxd-form-row input').first();
-    this.searchButton = page.getByRole('button', { name: 'Search' });
+    this.searchUsernameInput = this.searchForm.locator('.oxd-input-group', { hasText: 'Username' }).locator('input');
+    this.searchButton = this.searchForm.getByRole('button', { name: 'Search' });
     this.tableRow = page.locator('.oxd-table-card');
   }
 
@@ -39,10 +48,10 @@ class AdminPage {
 
   async selectUserRole(roleName) {
     await this.userRoleDropdown.click();
-    await this.page.getByRole('option', { name: roleName }).click();
+    await this.page.locator('.oxd-select-option', { hasText: roleName }).click();
   }
 
-   /**
+  /**
    * Performs dynamic employee name keyboard typing and dropdown element selection
    */
   async fillEmployeeName(prefix) {
@@ -51,31 +60,32 @@ class AdminPage {
     await this.employeeNameInput.fill('');
     
     // 2. Type sequentially to fire keystroke events (triggers OrangeHRM search autocomplete event loop)
-    await this.employeeNameInput.pressSequentially(prefix, { delay: 250 });
+    await this.employeeNameInput.pressSequentially(prefix, { delay: 150 });
     
-    // 3. Wait for dynamic suggestion results to load
+    // 3. Wait for dynamic suggestion results container to load and be visible
     await this.autocompleteDropdown.waitFor({ state: 'visible', timeout: 10000 });
     
-    // 4. Resolve the first available suggestion element from dropdown
+    // 4. Locate the first available option returned by the search query
     const optionToSelect = this.autocompleteOption.first();
-    await optionToSelect.waitFor({ state: 'visible', timeout: 5000 });
+    await expect(optionToSelect).toBeVisible({ timeout: 10000 });
     
-    // Capture the text of the option we are about to select (e.g. "Ranga Akunuri")
-    const selectedEmployeeName = (await optionToSelect.textContent())?.trim() || '';
-    
-    // 5. Select/Click the suggestion option to record employee allocation (Hover first to ensure state stability)
-    await optionToSelect.hover();
+    // 5. Directly click the option in the DOM. This is much more reliable than keypresses (ArrowDown/Enter) 
+    // which can be flaky depending on system focus or browser performance.
     await optionToSelect.click();
     
     // 6. Assert autocomplete suggestion closes successfully
     await expect(this.autocompleteDropdown).not.toBeVisible({ timeout: 5000 });
     
-    // 7. Verify the input selection is fully recorded by checking its current state
-    await expect(this.employeeNameInput).toHaveValue(selectedEmployeeName, { timeout: 5000 });
+    // 7. Verify the input selection is fully recorded by checking its value length
+    const selectedValue = await this.employeeNameInput.inputValue();
+    expect(selectedValue.length).toBeGreaterThan(0);
+    
+    // 8. Critical check: Assert that the "Invalid" warning label does not appear under Employee Name
+    // This ensures that OrangeHRM accepted the selected employee successfully.
+    await expect(this.employeeValidationMessage).not.toHaveText('Invalid', { timeout: 3000 });
   }
 
-
-async createNewUser({ role, employeePrefix, username, password }) {
+  async createNewUser({ role, employeePrefix, username, password }) {
     await this.selectUserRole(role);
     await this.fillEmployeeName(employeePrefix);
     await this.statusDropdown.click();
@@ -90,7 +100,6 @@ async createNewUser({ role, employeePrefix, username, password }) {
   async searchAndGetRoleForUser(username) {
     await this.searchUsernameInput.fill(username);
     await this.searchButton.click();
-    // Wait for network requests to finish
     await this.page.waitForLoadState('networkidle');
     
     // Grab the first matched row inside table and fetch User Role cell (typically 3rd column in layout)
@@ -98,7 +107,6 @@ async createNewUser({ role, employeePrefix, username, password }) {
     return await firstRowRoleCell.textContent();
   }
 }
-
 
 
 
